@@ -1,4 +1,5 @@
 """Flatten raw Open-Meteo JSON into a typed hourly table and write Parquet."""
+
 import json
 import logging
 from pathlib import Path
@@ -38,7 +39,10 @@ def flatten(record: dict) -> pl.DataFrame:
     payload = record["payload"]
     hourly = payload["hourly"]
     df = pl.DataFrame(
-        {"local_time": hourly["time"], **{new: hourly[old] for old, new in COLUMN_MAP.items()}}
+        {
+            "local_time": hourly["time"],
+            **{new: hourly[old] for old, new in COLUMN_MAP.items()},
+        }
     )
     df = df.with_columns(
         pl.lit(record["city"]).alias("city"),
@@ -47,16 +51,24 @@ def flatten(record: dict) -> pl.DataFrame:
         .dt.replace_time_zone(payload["timezone"])
         .dt.convert_time_zone("UTC")
         .alias("observed_at_utc"),
-        pl.lit(record["run_hour_utc"]).str.to_datetime(time_zone="UTC").alias("run_hour_utc"),
-        pl.lit(record["extracted_at_utc"]).str.to_datetime(time_zone="UTC").alias("extracted_at_utc"),
+        pl.lit(record["run_hour_utc"])
+        .str.to_datetime(time_zone="UTC")
+        .alias("run_hour_utc"),
+        pl.lit(record["extracted_at_utc"])
+        .str.to_datetime(time_zone="UTC")
+        .alias("extracted_at_utc"),
     )
-    df = df.with_columns((pl.col("observed_at_utc") > pl.col("run_hour_utc")).alias("is_forecast"))
+    df = df.with_columns(
+        (pl.col("observed_at_utc") > pl.col("run_hour_utc")).alias("is_forecast")
+    )
     return df.select(list(SCHEMA)).cast(SCHEMA)
 
 
 def transform_partition(raw_partition: Path, curated_dir: Path = CURATED_DIR) -> Path:
     """Read every city file in one dt/hour partition and write one Parquet file."""
-    frames = [flatten(json.loads(p.read_text())) for p in sorted(raw_partition.glob("*.json"))]
+    frames = [
+        flatten(json.loads(p.read_text())) for p in sorted(raw_partition.glob("*.json"))
+    ]
     df = pl.concat(frames)
     out = curated_dir / raw_partition.parent.name / raw_partition.name / "data.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -68,7 +80,9 @@ def transform_partition(raw_partition: Path, curated_dir: Path = CURATED_DIR) ->
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
     partitions = sorted(RAW_DIR.glob("dt=*/hour=*"))
     if not partitions:
         raise SystemExit(f"No raw data found under {RAW_DIR}. Run the extractor first.")

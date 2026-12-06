@@ -18,7 +18,9 @@ def make_files(root):
 @mock_aws
 def test_sync_uploads_with_same_layout_and_skips_tmp(tmp_path):
     s3 = boto3.client("s3", region_name="ap-south-1")
-    s3.create_bucket(Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+    s3.create_bucket(
+        Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": "ap-south-1"}
+    )
     make_files(tmp_path)
 
     assert sync_layer(s3, tmp_path, BUCKET, "raw") == (2, 0)
@@ -32,7 +34,9 @@ def test_sync_uploads_with_same_layout_and_skips_tmp(tmp_path):
 @mock_aws
 def test_sync_is_idempotent_and_uploads_only_changes(tmp_path):
     s3 = boto3.client("s3", region_name="ap-south-1")
-    s3.create_bucket(Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+    s3.create_bucket(
+        Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": "ap-south-1"}
+    )
     part = make_files(tmp_path)
 
     sync_layer(s3, tmp_path, BUCKET, "raw")

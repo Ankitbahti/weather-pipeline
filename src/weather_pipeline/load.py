@@ -1,4 +1,5 @@
 """Upload local raw and curated partitions to S3, skipping files that are already there."""
+
 import hashlib
 import logging
 import os
@@ -22,7 +23,9 @@ def local_md5(path: Path) -> str:
 def remote_etags(s3, bucket: str, prefix: str) -> dict[str, str]:
     """Map every key under prefix to its ETag (the MD5 for single-part uploads)."""
     etags = {}
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=f"{prefix}/"):
+    for page in s3.get_paginator("list_objects_v2").paginate(
+        Bucket=bucket, Prefix=f"{prefix}/"
+    ):
         for obj in page.get("Contents", []):
             etags[obj["Key"]] = obj["ETag"].strip('"')
     return etags
@@ -45,13 +48,22 @@ def sync_layer(s3, local_dir: Path, bucket: str, prefix: str) -> tuple[int, int]
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
     load_dotenv(PROJECT_ROOT / ".env")
     bucket = os.environ["WEATHER_BUCKET"]
     s3 = boto3.client("s3")
     for layer in LAYERS:
         uploaded, skipped = sync_layer(s3, DATA_DIR / layer, bucket, layer)
-        logger.info("%s: uploaded %d, skipped %d unchanged -> s3://%s/%s/", layer, uploaded, skipped, bucket, layer)
+        logger.info(
+            "%s: uploaded %d, skipped %d unchanged -> s3://%s/%s/",
+            layer,
+            uploaded,
+            skipped,
+            bucket,
+            layer,
+        )
 
 
 if __name__ == "__main__":

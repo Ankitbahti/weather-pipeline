@@ -104,13 +104,12 @@ def main() -> None:
     for city in load_cities():
         try:
             payload = fetch_city(city)
+            path = save_raw(payload, city, run_hour)
+            rows = len(payload["hourly"]["time"])
+            logger.info("Saved %s (%d hourly rows) to %s", city["name"], rows, path)
         except Exception:
             logger.exception("Failed to extract %s", city["name"])
             failures.append(city["name"])
-            continue
-        path = save_raw(payload, city, run_hour)
-        rows = len(payload["hourly"]["time"])
-        logger.info("Saved %s (%d hourly rows) to %s", city["name"], rows, path)
     if failures:
         raise SystemExit(f"Extraction failed for: {', '.join(failures)}")
 

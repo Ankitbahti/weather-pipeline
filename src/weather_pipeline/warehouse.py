@@ -1,4 +1,5 @@
 """Build a local DuckDB warehouse (star schema) from curated Parquet."""
+
 import logging
 
 import duckdb
@@ -9,10 +10,16 @@ logger = logging.getLogger(__name__)
 
 SQL_DIR = PROJECT_ROOT / "sql"
 WAREHOUSE_PATH = PROJECT_ROOT / "data" / "warehouse.duckdb"
-CURATED_GLOB = str(PROJECT_ROOT / "data" / "curated" / "weather_hourly" / "**" / "*.parquet")
+CURATED_GLOB = str(
+    PROJECT_ROOT / "data" / "curated" / "weather_hourly" / "**" / "*.parquet"
+)
 
 
-def build(con: duckdb.DuckDBPyConnection, curated_glob: str = CURATED_GLOB, cities: list[dict] | None = None) -> None:
+def build(
+    con: duckdb.DuckDBPyConnection,
+    curated_glob: str = CURATED_GLOB,
+    cities: list[dict] | None = None,
+) -> None:
     cities = cities if cities is not None else load_cities()
 
     # Dimension: one row per city, with a surrogate key
@@ -36,12 +43,16 @@ def build(con: duckdb.DuckDBPyConnection, curated_glob: str = CURATED_GLOB, citi
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
     with duckdb.connect(str(WAREHOUSE_PATH)) as con:
         build(con)
         versions = con.execute("SELECT count(*) FROM weather_versions").fetchone()[0]
         facts = con.execute("SELECT count(*) FROM fct_weather_hourly").fetchone()[0]
-    logger.info("Built %s: %d versions -> %d fact rows", WAREHOUSE_PATH, versions, facts)
+    logger.info(
+        "Built %s: %d versions -> %d fact rows", WAREHOUSE_PATH, versions, facts
+    )
 
 
 if __name__ == "__main__":

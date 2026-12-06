@@ -1,0 +1,22 @@
+{
+    "Rules": [
+        {
+            "ID": "expire-raw-90d",
+            "Filter": {
+                "Prefix": "raw/"
+            },
+            "Status": "Enabled",
+            "Expiration": {
+                "Days": 90
+            }
+        },
+        {
+            "ID": "abort-incomplete-uploads",
+            "Filter": {},
+            "Status": "Enabled",
+            "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1
+            }
+        }
+    ]
+}

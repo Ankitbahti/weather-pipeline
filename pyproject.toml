@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "boto3>=1.44.18",
+    "boto3[crt]>=1.44.18",
     "duckdb>=2.0.1",
     "polars>=2.2.0",
     "pyarrow>=26.0.1",
@@ -27,6 +27,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "moto[s3]>=5.2.6",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

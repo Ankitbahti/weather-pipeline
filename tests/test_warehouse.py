@@ -30,11 +30,17 @@ def write_version(path, temperature, extracted_hour):
 
 
 def test_fact_keeps_latest_version_per_city_hour(tmp_path):
-    write_version(tmp_path / "dt=2026-12-03" / "hour=04", temperature=24.1, extracted_hour=4)
-    write_version(tmp_path / "dt=2026-12-03" / "hour=12", temperature=25.6, extracted_hour=12)
+    write_version(
+        tmp_path / "dt=2026-12-03" / "hour=04", temperature=24.1, extracted_hour=4
+    )
+    write_version(
+        tmp_path / "dt=2026-12-03" / "hour=12", temperature=25.6, extracted_hour=12
+    )
     con = duckdb.connect()
     build(con, curated_glob=str(tmp_path / "**" / "*.parquet"), cities=CITIES)
 
     assert con.execute("SELECT count(*) FROM weather_versions").fetchone()[0] == 2
-    rows = con.execute("SELECT city_id, temperature_c, is_forecast FROM fct_weather_hourly").fetchall()
+    rows = con.execute(
+        "SELECT city_id, temperature_c, is_forecast FROM fct_weather_hourly"
+    ).fetchall()
     assert rows == [(1, 25.6, False)]

@@ -10,4 +10,6 @@ wheels/
 .venv
 
 # Data files
-data/.env
+data/
+.env
+logs/

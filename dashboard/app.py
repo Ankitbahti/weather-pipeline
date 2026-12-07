@@ -69,7 +69,7 @@ def main() -> None:
     if minutes_ago > 120:
         st.warning("Data is more than 2 hours old: the pipeline may be down.")
 
-        past = df[~df["is_forecast"]]
+    past = df[~df["is_forecast"]]
     now_rows = past.sort_values("observed_at_ist").groupby("city").tail(1)
     cols = st.columns(len(now_rows))
     for col, row in zip(cols, now_rows.itertuples()):

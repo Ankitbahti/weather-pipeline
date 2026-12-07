@@ -13,3 +13,4 @@ wheels/
 data/
 .env
 logs/
+.streamlit/secrets.toml

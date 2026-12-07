@@ -17,7 +17,11 @@ def main() -> None:
     started = time.monotonic()
     for name, step in STEPS:
         logger.info("Step %s: starting", name)
-        step()  # any exception or SystemExit stops the run, so we never load half-processed data
+        try:
+            step()
+        except BaseException:
+            logger.exception("Step %s: FAILED, stopping pipeline", name)
+            raise
         logger.info("Step %s: done", name)
     logger.info("Pipeline succeeded in %.1f s", time.monotonic() - started)
 

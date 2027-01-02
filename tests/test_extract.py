@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import requests
 
+from weather_pipeline import extract
 from weather_pipeline.extract import is_retryable, raw_path, save_raw
 
 RUN_HOUR = datetime(2026, 12, 3, 4, tzinfo=UTC)
@@ -59,9 +60,34 @@ def test_one_city_failing_to_save_does_not_stop_the_others(monkeypatch, tmp_path
         return tmp_path / "x.json"
 
     monkeypatch.setattr(extract, "load_cities", lambda: cities)
-    monkeypatch.setattr(extract, "fetch_city", lambda city: {"hourly": {"time": ["t"]}})
+    # monkeypatch.setattr(extract, "fetch_city", lambda city: {"hourly": {"time": ["t"]}})
+    monkeypatch.setattr(
+        extract, "fetch_city", lambda city, run_hour: {"hourly": {"time": ["t"]}}
+    )
     monkeypatch.setattr(extract, "save_raw", fake_save)
 
     with pytest.raises(SystemExit, match="Delhi"):
         extract.main()
     assert saved == ["Mumbai"]
+
+
+def test_fetch_window_is_anchored_on_run_hour(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self): ...
+        def json(self):
+            return {"hourly": {"time": []}}
+
+    def fake_get(url, params, timeout):
+        captured.update(params)
+        return FakeResponse()
+
+    monkeypatch.setattr(extract.requests, "get", fake_get)
+    extract.fetch_city(
+        {"name": "Delhi", "lat": 28.6, "lon": 77.2},
+        datetime(2026, 12, 30, 9, tzinfo=UTC),
+    )
+    assert captured["start_hour"] == "2026-12-29T14:00"
+    assert captured["end_hour"] == "2026-12-31T13:00"
+    assert "past_days" not in captured

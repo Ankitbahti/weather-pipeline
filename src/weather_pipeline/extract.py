@@ -2,8 +2,9 @@
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 import yaml
@@ -14,6 +15,8 @@ from tenacity import (
     stop_after_attempt,
     wait_exponential,
 )
+
+IST = ZoneInfo("Asia/Kolkata")
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +38,10 @@ def load_cities(path: Path = CITIES_FILE) -> list[dict]:
         return yaml.safe_load(f)["cities"]
 
 
+def floor_hour(dt: datetime) -> datetime:
+    return dt.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+
+
 def is_retryable(exc: BaseException) -> bool:
     """Retry network problems, rate limits (429) and server errors (5xx). Never retry other 4xx."""
     if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
@@ -52,14 +59,17 @@ def is_retryable(exc: BaseException) -> bool:
     before_sleep=before_sleep_log(logger, logging.WARNING),
     reraise=True,
 )
-def fetch_city(city: dict) -> dict:
+def fetch_city(city: dict, run_hour: datetime) -> dict:
+    # 24 h back + 23 h ahead = 48 hourly rows, floored to whole IST hours
+    start = (run_hour - timedelta(hours=24)).astimezone(IST).replace(minute=0)
+    end = (run_hour + timedelta(hours=23)).astimezone(IST).replace(minute=0)
     params = {
         "latitude": city["lat"],
         "longitude": city["lon"],
         "hourly": ",".join(HOURLY_VARS),
         "timezone": "Asia/Kolkata",
-        "past_days": 1,
-        "forecast_days": 1,
+        "start_hour": start.strftime("%Y-%m-%dT%H:%M"),
+        "end_hour": end.strftime("%Y-%m-%dT%H:%M"),
     }
     logger.info("Requesting %s", city["name"])
     response = requests.get(API_URL, params=params, timeout=30)
@@ -67,14 +77,15 @@ def fetch_city(city: dict) -> dict:
     return response.json()
 
 
+def raw_partition(base_dir: Path, run_hour: datetime) -> Path:
+    """The dt=/hour= folder for a run hour. Only place that defines this layout."""
+    h = run_hour.astimezone(UTC)
+    return base_dir / f"dt={h:%Y-%m-%d}" / f"hour={h:%H}"
+
+
 def raw_path(base_dir: Path, city_name: str, run_hour: datetime) -> Path:
-    return (
-        base_dir
-        / f"source={SOURCE}"
-        / f"dt={run_hour:%Y-%m-%d}"
-        / f"hour={run_hour:%H}"
-        / f"city={city_name.lower()}.json"
-    )
+    partition = raw_partition(base_dir / f"source={SOURCE}", run_hour)
+    return partition / f"city={city_name.lower()}.json"
 
 
 def save_raw(
@@ -95,15 +106,16 @@ def save_raw(
     return path
 
 
-def main() -> None:
+def main(run_hour: datetime | None = None) -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    run_hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    run_hour = floor_hour(run_hour or datetime.now(UTC))
     failures = []
     for city in load_cities():
         try:
-            payload = fetch_city(city)
+            # payload = fetch_city(city)
+            payload = fetch_city(city, run_hour)
             path = save_raw(payload, city, run_hour)
             rows = len(payload["hourly"]["time"])
             logger.info("Saved %s (%d hourly rows) to %s", city["name"], rows, path)

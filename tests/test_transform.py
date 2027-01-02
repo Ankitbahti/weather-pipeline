@@ -1,7 +1,11 @@
 import json
+from datetime import UTC, datetime
 
 import polars as pl
+import pytest
 
+from weather_pipeline import transform
+from weather_pipeline.extract import raw_partition
 from weather_pipeline.transform import SCHEMA, flatten, transform_partition
 
 RECORD = {
@@ -49,3 +53,25 @@ def test_transform_partition_is_idempotent(tmp_path):
     out = transform_partition(raw, curated)
     assert len(list(curated.rglob("*.parquet"))) == 1
     assert pl.read_parquet(out).height == 2
+
+
+def test_main_rejects_naive_run_hour():
+    with pytest.raises(ValueError, match="timezone-aware"):
+        transform.main(datetime(2026, 12, 3, 4))
+
+
+def test_main_with_run_hour_transforms_only_that_hour(monkeypatch, tmp_path):
+    raw, curated = tmp_path / "raw", tmp_path / "curated"
+    monkeypatch.setattr(transform, "RAW_DIR", raw)
+    monkeypatch.setattr(transform, "CURATED_DIR", curated)
+    hour_a = datetime(2026, 12, 3, 4, tzinfo=UTC)
+    hour_b = datetime(2026, 12, 3, 5, tzinfo=UTC)
+    for hour in (hour_a, hour_b):
+        partition = raw_partition(raw, hour)
+        partition.mkdir(parents=True)
+        (partition / "city=delhi.json").write_text(json.dumps(RECORD))
+
+    transform.main(hour_a)
+
+    written = [p.relative_to(curated) for p in curated.rglob("*.parquet")]
+    assert [p.as_posix() for p in written] == ["dt=2026-12-03/hour=04/data.parquet"]

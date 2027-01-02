@@ -1,1 +1,11 @@
 # Astro Runtime includes the following pre-installed providers packages: https://www.astronomer.io/docs/astro/runtime-image-architecture#provider-packages
+
+# Pipeline runtime dependencies: keep in step with [project].dependencies in ../pyproject.toml
+boto3[crt]>=1.44.18
+duckdb>=2.0.1
+polars>=2.2.0
+pyarrow>=26.0.1
+python-dotenv>=1.2.4
+pyyaml>=6.0.4
+requests>=2.34.2
+tenacity>=9.2.1

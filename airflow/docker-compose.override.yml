@@ -1,0 +1,10 @@
+services:
+  scheduler:                 # LocalExecutor: tasks run here
+    volumes:
+      - ..:/opt/weather-pipeline          # whole repo, so your relative paths still work
+      - ${HOME}/.aws:/home/astro/.aws          # aws login session (needs write for refresh)
+    environment:
+      PYTHONPATH: /opt/weather-pipeline/src
+      AWS_PROFILE: weather
+    env_file:
+      - ../.env

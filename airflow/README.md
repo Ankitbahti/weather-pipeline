@@ -8,14 +8,42 @@ Project Contents
 
 Your Astro project contains the following files and folders:
 
-- dags: This folder contains the Python files for your Airflow Dags. By default, this directory includes one example Dag:
-    - `example_astronauts`: This Dag shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The Dag uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this Dag works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow).
+- dags: This folder contains the Python files for your Airflow Dags:
+    - `weather_hourly`: The real pipeline (extract, transform, load), at minute 15 of every hour. Each run processes the hour of its own logical date, so it can be backfilled.
+    - `weather_smoke`: Manual check that the container can import the pipeline, write to `data/` and reach AWS. Run it after changing the setup.
+    - `hello_weather`: Minimal learning Dag with hardcoded data.
+- docker-compose.override.yml: Mounts this repository and `~/.aws` into the scheduler, where tasks run, and loads `../.env`.
 - Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience. If you want to execute other commands or overrides at runtime, specify them here.
 - include: This folder contains any additional files that you want to include as part of your project. It is empty by default.
 - packages.txt: Install OS-level packages needed for your project by adding them to this file. It is empty by default.
 - requirements.txt: Install Python packages needed for your project by adding them to this file. It is empty by default.
 - plugins: Add custom or community plugins for your project to this file. It is empty by default.
 - airflow_settings.yaml: Use this local-only file to specify Airflow Connections, Variables, and Pools instead of entering them in the Airflow UI as you develop Dags in this project.
+
+First-Time Setup
+================
+
+1. Create `.env` in the repository root with `WEATHER_BUCKET` (see `.env.example`), and log in to AWS with `aws login --profile weather`.
+2. Let the container write to `data/`. Tasks run as uid 50000 (`astro`), but the folder belongs to you. From the repository root:
+
+   ```bash
+   mkdir -p data
+   setfacl -R -m u:50000:rwX,d:u:50000:rwX,d:u:$(id -u):rwX data
+   ```
+
+   The `d:` entries are defaults for new files, so you and the container can both use files the other creates.
+3. The container also needs read and write access to `~/.aws`, because refreshed login tokens are saved there. On WSL, if `~/.aws` links to the Windows drive (`/mnt/c/...`), this already works. On a normal Linux folder, grant uid 50000 access in the same way. If the login cache is later recreated with mode 600, grant it again.
+4. After `astro dev start`, trigger `weather_smoke`. It should print `write: ok` and your AWS identity.
+
+Do not run the cron job and `weather_hourly` at the same time: both write the same files.
+
+To backfill, set the limit explicitly, because backfills ignore the Dag's `max_active_runs` and default to 10:
+
+```bash
+astro dev run backfill create --dag-id weather_hourly \
+  --from-date 2026-12-31T00:00:00+00:00 --to-date 2027-01-01T23:59:00+00:00 \
+  --max-active-runs 2
+```
 
 Deploy Your Project Locally
 ===========================
